@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#111111">
+<title>PPL Tracker v4</title>
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22PPL%20Tracker%20v4%22%2C%22short_name%22%3A%22PPL%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23111111%22%2C%22theme_color%22%3A%22%23111111%22%7D">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#111;--surface:#1a1a1a;--card:#222;--border:#333;
+  --text:#e0e0e0;--dim:#888;--accent:#4a9eff;
+  --green:#4caf50;--orange:#ff9800;--red:#ef5350;
+  --radius:10px;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:15px;-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;max-width:500px;margin:0 auto}
+
+/* Header */
+.header{padding:14px 16px 0;flex-shrink:0}
+.header h1{font-size:20px;font-weight:700;letter-spacing:1px}
+.tabs{display:flex;gap:0;margin-top:10px}
+.tab{flex:1;padding:10px;text-align:center;font-weight:600;font-size:14px;border:none;background:var(--surface);color:var(--dim);cursor:pointer;border-bottom:3px solid transparent;transition:all .2s}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--card)}
+
+/* Deload banner */
+.deload-banner{background:#ff980033;color:var(--orange);padding:10px 16px;font-size:13px;font-weight:600;text-align:center;display:none}
+.deload-banner.show{display:block}
+
+/* Main */
+.main{flex:1;overflow-y:auto;padding:12px 16px 100px;-webkit-overflow-scrolling:touch}
+.view{display:none}.view.active{display:block}
+
+/* Workout header */
+.workout-title{font-size:18px;font-weight:700;margin-bottom:2px}
+.workout-date{font-size:13px;color:var(--dim);margin-bottom:16px}
+
+/* Exercise card */
+.exercise-card{background:var(--card);border-radius:var(--radius);padding:14px;margin-bottom:14px;border:1px solid var(--border)}
+.ex-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.ex-name{font-weight:700;font-size:15px}
+.ex-scheme{font-size:13px;color:var(--dim)}
+.ex-meta{font-size:12px;margin-bottom:10px}
+.ex-meta .success{color:var(--green)}
+.ex-meta .signal-up{color:var(--green)}
+.ex-meta .signal-down{color:var(--red)}
+.ex-meta .signal-hold{color:var(--dim)}
+
+/* Set table */
+.set-table{width:100%;border-collapse:collapse}
+.set-table th{font-size:11px;text-transform:uppercase;color:var(--dim);text-align:left;padding:4px 6px;border-bottom:1px solid var(--border)}
+.set-table td{padding:6px}
+.set-table td:first-child{width:36px;color:var(--dim);font-size:13px}
+.set-table input{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 8px;color:var(--text);font-size:16px;text-align:center;-webkit-appearance:none;appearance:none}
+.set-table input:focus{outline:none;border-color:var(--accent)}
+.set-table input.hit-green{border-color:var(--green);color:var(--green)}
+.set-table input.hit-orange{border-color:var(--orange);color:var(--orange)}
+.set-table input.hit-red{border-color:var(--red);color:var(--red)}
+
+/* Save button */
+.save-area{position:fixed;bottom:0;left:0;right:0;padding:12px 16px;background:linear-gradient(transparent,var(--bg) 20%);max-width:500px;margin:0 auto}
+.save-btn{width:100%;padding:16px;font-size:16px;font-weight:700;border:none;border-radius:var(--radius);background:var(--accent);color:#fff;cursor:pointer;letter-spacing:.5px}
+.save-btn:disabled{opacity:.4;cursor:default}
+.volume-line{text-align:center;font-size:12px;color:var(--dim);margin-top:6px}
+
+/* Summary overlay */
+.summary-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px;display:none}
+.summary-overlay.show{display:flex}
+.summary-box{background:var(--card);border-radius:var(--radius);padding:24px;max-width:400px;width:100%;max-height:80vh;overflow-y:auto}
+.summary-box h2{font-size:18px;margin-bottom:14px;color:var(--green)}
+.summary-item{padding:6px 0;font-size:14px;border-bottom:1px solid var(--border)}
+.summary-item:last-child{border:none}
+.summary-item .up{color:var(--green)}
+.summary-item .down{color:var(--red)}
+.summary-item .hold{color:var(--dim)}
+.summary-close{margin-top:16px;width:100%;padding:14px;font-size:15px;font-weight:600;border:none;border-radius:var(--radius);background:var(--accent);color:#fff;cursor:pointer}
+
+/* History */
+.history-entry{background:var(--card);border-radius:var(--radius);margin-bottom:10px;border:1px solid var(--border);overflow:hidden}
+.history-header{padding:12px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.history-header .name{font-weight:700;font-size:15px}
+.history-header .date{font-size:12px;color:var(--dim)}
+.history-header .vol{font-size:12px;color:var(--dim)}
+.history-body{padding:0 14px 12px;display:none;font-size:13px}
+.history-entry.open .history-body{display:block}
+.history-ex{padding:6px 0;border-bottom:1px solid var(--border)}
+.history-ex:last-child{border:none}
+.history-ex .exname{font-weight:600}
+.history-ex .sets{color:var(--dim)}
+
+/* Rest day */
+.rest-day{text-align:center;padding:80px 20px}
+.rest-day h2{font-size:28px;margin-bottom:10px}
+.rest-day p{color:var(--dim);font-size:16px}
+
+/* Export/Import */
+.data-actions{margin-top:30px;display:flex;gap:10px;flex-wrap:wrap}
+.data-actions button{flex:1;min-width:120px;padding:12px;font-size:13px;font-weight:600;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--text);cursor:pointer}
+.data-actions input[type=file]{display:none}
+
+/* Empty state */
+.empty{text-align:center;padding:60px 20px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>PPL TRACKER</h1>
+  <div class="tabs">
+    <button class="tab active" data-tab="today">Today</button>
+    <button class="tab" data-tab="history">History</button>
+  </div>
+</div>
+<div class="deload-banner" id="deloadBanner">Consider a deload week — 8+ sessions since last deload</div>
+<div class="main">
+  <div class="view active" id="todayView"></div>
+  <div class="view" id="historyView"></div>
+</div>
+<div class="save-area" id="saveArea" style="display:none">
+  <button class="save-btn" id="saveBtn">SAVE WORKOUT</button>
+  <div class="volume-line">Volume: <span id="volumeDisplay">—</span> lb</div>
+</div>
+<div class="summary-overlay" id="summaryOverlay">
+  <div class="summary-box" id="summaryBox"></div>
+</div>
+
+<script>
+// ── Workout definitions ──
+const WORKOUTS = [
+  {
+    name: "Push A", subtitle: "OHP", exercises: [
+      { name: "Overhead Press", type: "compound" },
+      { name: "Incline DB Press", type: "accessory" },
+      { name: "Lateral Raises", type: "accessory" },
+      { name: "Triceps Pushdown", type: "accessory" }
+    ]
+  },
+  {
+    name: "Pull A", subtitle: "Row", exercises: [
+      { name: "Lat Pulldown", type: "accessory", key: "Lat Pulldown (Pull A)" },
+      { name: "Chest-Supported Row", type: "accessory", key: "Chest-Supported Row (Pull A)" },
+      { name: "Face Pulls", type: "accessory" },
+      { name: "Hammer Curls", type: "accessory" }
+    ]
+  },
+  {
+    name: "Legs A", subtitle: "Heavy Squat", exercises: [
+      { name: "Back Squat (heavy)", type: "compound" },
+      { name: "Leg Press", type: "accessory" },
+      { name: "Leg Curl", type: "accessory", key: "Leg Curl (Legs A)" },
+      { name: "Calf Raises", type: "accessory" }
+    ]
+  },
+  {
+    name: "Push B", subtitle: "Bench", exercises: [
+      { name: "Bench Press", type: "compound" },
+      { name: "Incline DB Press", type: "accessory" },
+      { name: "Lateral Raises", type: "accessory" },
+      { name: "Triceps Pushdown", type: "accessory" }
+    ]
+  },
+  {
+    name: "Pull B", subtitle: "Deadlift", exercises: [
+      { name: "Deadlift", type: "compound" },
+      { name: "Lat Pulldown", type: "accessory", key: "Lat Pulldown (Pull B)" },
+      { name: "Chest-Supported Row", type: "accessory", key: "Chest-Supported Row (Pull B)" },
+      { name: "Rear Delt Fly", type: "accessory" },
+      { name: "Hammer Curls", type: "accessory" }
+    ]
+  },
+  {
+    name: "Legs B", subtitle: "Light Squat", exercises: [
+      { name: "Back Squat (light)", type: "compound-light" },
+      { name: "Bulgarian Split Squat", type: "accessory" },
+      { name: "Leg Curl", type: "accessory", key: "Leg Curl (Legs B)" },
+      { name: "Calf Raises", type: "accessory" }
+    ]
+  }
+];
+
+// ── Default state ──
+function defaultState() {
+  return {
+    nextWorkoutIndex: 3,
+    sessionsSinceDeload: 3,
+    compounds: {
+      "Overhead Press":    { weight: 100, successCount: 1, sessionsNeeded: 4, increment: 5, sets: 3, reps: 5 },
+      "Bench Press":       { weight: 145, successCount: 0, sessionsNeeded: 4, increment: 5, sets: 3, reps: 5 },
+      "Back Squat (heavy)":{ weight: 195, successCount: 1, sessionsNeeded: 8, increment: 5, sets: 3, reps: 5 },
+      "Deadlift":          { weight: 225, successCount: 0, sessionsNeeded: 6, increment: 10, sets: 1, reps: 5 }
+    },
+    accessories: {
+      "Incline DB Press":              { weight: 40,  startWeight: 35,  increment: 5,    range: [8,10],  sets: 3 },
+      "Lateral Raises":                { weight: 15,  startWeight: 15,  increment: 2.5,  range: [12,15], sets: 3 },
+      "Triceps Pushdown":              { weight: 45,  startWeight: 45,  increment: 5,    range: [10,12], sets: 3 },
+      "Lat Pulldown (Pull A)":         { weight: 125, startWeight: 115, increment: 5,    range: [8,10],  sets: 4 },
+      "Chest-Supported Row (Pull A)":  { weight: 70,  startWeight: 70,  increment: 5,    range: [8,10],  sets: 4 },
+      "Face Pulls":                    { weight: 45,  startWeight: 40,  increment: 5,    range: [12,15], sets: 3 },
+      "Hammer Curls":                  { weight: 25,  startWeight: 22.5,increment: 2.5,  range: [8,10],  sets: 3 },
+      "Lat Pulldown (Pull B)":         { weight: 115, startWeight: 115, increment: 5,    range: [8,10],  sets: 3 },
+      "Chest-Supported Row (Pull B)":  { weight: 70,  startWeight: 70,  increment: 5,    range: [8,10],  sets: 3 },
+      "Rear Delt Fly":                 { weight: 15,  startWeight: 15,  increment: 2.5,  range: [10,12], sets: 2 },
+      "Leg Press":                     { weight: 275, startWeight: 255, increment: 20,   range: [8,10],  sets: 3 },
+      "Leg Curl (Legs A)":             { weight: 95,  startWeight: 90,  increment: 5,    range: [8,10],  sets: 3 },
+      "Calf Raises":                   { weight: 135, startWeight: 135, increment: 10,   range: [12,15], sets: 3 },
+      "Bulgarian Split Squat":         { weight: 30,  startWeight: 30,  increment: 5,    range: [8,10],  sets: 3 },
+      "Leg Curl (Legs B)":             { weight: 80,  startWeight: 80,  increment: 5,    range: [8,10],  sets: 3 }
+    },
+    history: [
+      {
+        date: "2026-03-18", workoutName: "Legs A", workoutIndex: 2,
+        exercises: [
+          { name: "Back Squat (heavy)", type: "compound", sets: [{weight:195,reps:5},{weight:195,reps:5},{weight:195,reps:5}] },
+          { name: "Leg Press", type: "accessory", sets: [{weight:255,reps:10},{weight:255,reps:10},{weight:255,reps:10}] },
+          { name: "Leg Curl", type: "accessory", key: "Leg Curl (Legs A)", sets: [{weight:90,reps:10},{weight:90,reps:10},{weight:90,reps:10}] },
+          { name: "Calf Raises", type: "accessory", sets: [{weight:135,reps:14},{weight:135,reps:13},{weight:135,reps:12}] }
+        ],
+        volume: 16920
+      },
+      {
+        date: "2026-03-17", workoutName: "Pull A", workoutIndex: 1,
+        exercises: [
+          { name: "Lat Pulldown", type: "accessory", key: "Lat Pulldown (Pull A)", sets: [{weight:120,reps:10},{weight:120,reps:10},{weight:120,reps:10},{weight:120,reps:10}] },
+          { name: "Chest-Supported Row", type: "accessory", key: "Chest-Supported Row (Pull A)", sets: [{weight:70,reps:8},{weight:70,reps:8},{weight:70,reps:8},{weight:70,reps:8}] },
+          { name: "Face Pulls", type: "accessory", sets: [{weight:40,reps:15},{weight:40,reps:15},{weight:40,reps:15}] },
+          { name: "Hammer Curls", type: "accessory", sets: [{weight:22.5,reps:10},{weight:22.5,reps:10},{weight:22.5,reps:10}] }
+        ],
+        volume: 8870
+      },
+      {
+        date: "2026-03-16", workoutName: "Push A", workoutIndex: 0,
+        exercises: [
+          { name: "Overhead Press", type: "compound", sets: [{weight:100,reps:5},{weight:100,reps:5},{weight:100,reps:5}] },
+          { name: "Incline DB Press", type: "accessory", sets: [{weight:35,reps:10},{weight:35,reps:10},{weight:35,reps:10}] },
+          { name: "Lateral Raises", type: "accessory", sets: [{weight:15,reps:10},{weight:15,reps:10},{weight:15,reps:10}] },
+          { name: "Triceps Pushdown", type: "accessory", sets: [{weight:45,reps:10},{weight:45,reps:10},{weight:45,reps:10}] }
+        ],
+        volume: 4350
+      }
+    ]
+  };
+}
+
+// ── State management ──
+let state;
+function loadState() {
+  try {
+    const raw = localStorage.getItem('pplState');
+    if (raw) { state = JSON.parse(raw); return; }
+  } catch(e) {}
+  state = defaultState();
+  saveState();
+}
+function saveState() {
+  localStorage.setItem('pplState', JSON.stringify(state));
+}
+
+// ── Tab switching ──
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById(t.dataset.tab + 'View').classList.add('active');
+    document.getElementById('saveArea').style.display = t.dataset.tab === 'today' && !isSunday() ? '' : 'none';
+  });
+});
+
+function isSunday() { return new Date().getDay() === 0; }
+
+// ── Render Today ──
+function renderToday() {
+  const view = document.getElementById('todayView');
+  const saveArea = document.getElementById('saveArea');
+
+  if (isSunday()) {
+    view.innerHTML = '<div class="rest-day"><h2>Rest Day</h2><p>Enjoy your Sunday. Next up: ' + WORKOUTS[state.nextWorkoutIndex].name + '</p></div>';
+    saveArea.style.display = 'none';
+    return;
+  }
+
+  const wi = state.nextWorkoutIndex;
+  const workout = WORKOUTS[wi];
+  const today = new Date();
+  const dateStr = today.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+
+  let html = `<div class="workout-title">${workout.name} — ${workout.subtitle}</div>`;
+  html += `<div class="workout-date">${dateStr}</div>`;
+
+  workout.exercises.forEach((ex, ei) => {
+    const accKey = ex.key || ex.name;
+    if (ex.type === 'compound') {
+      const c = state.compounds[ex.name];
+      html += `<div class="exercise-card" data-ei="${ei}" data-type="compound" data-name="${ex.name}">`;
+      html += `<div class="ex-header"><span class="ex-name">${ex.name}</span><span class="ex-scheme">${c.sets}×${c.reps} @ ${c.weight} lb</span></div>`;
+      html += `<div class="ex-meta"><span class="success">Success: ${c.successCount}/${c.sessionsNeeded}</span></div>`;
+      html += renderSetTable(c.sets, c.weight, ei);
+      html += `</div>`;
+    } else if (ex.type === 'compound-light') {
+      const heavy = state.compounds["Back Squat (heavy)"];
+      const lightWeight = Math.round(heavy.weight * 0.78 / 5) * 5;
+      html += `<div class="exercise-card" data-ei="${ei}" data-type="compound-light" data-name="${ex.name}">`;
+      html += `<div class="ex-header"><span class="ex-name">Back Squat (light)</span><span class="ex-scheme">3×5 @ ${lightWeight} lb</span></div>`;
+      html += `<div class="ex-meta"><span class="dim">78% of heavy squat (${heavy.weight} lb)</span></div>`;
+      html += renderSetTable(3, lightWeight, ei);
+      html += `</div>`;
+    } else {
+      const a = state.accessories[accKey];
+      const rangeStr = `${a.range[0]}-${a.range[1]}`;
+      // Determine signal based on history
+      const signal = getAccessorySignal(accKey, a);
+      const signalHtml = signal === 'up' ? '<span class="signal-up"> ▲</span>' :
+                         signal === 'down' ? '<span class="signal-down"> ▼</span>' :
+                         '<span class="signal-hold"> —</span>';
+      html += `<div class="exercise-card" data-ei="${ei}" data-type="accessory" data-key="${accKey}">`;
+      html += `<div class="ex-header"><span class="ex-name">${ex.name}</span><span class="ex-scheme">${a.sets}×${rangeStr}</span></div>`;
+      html += `<div class="ex-meta">Target: ${a.weight} lb${signalHtml}</div>`;
+      html += renderSetTable(a.sets, a.weight, ei);
+      html += `</div>`;
+    }
+  });
+
+  view.innerHTML = html;
+  saveArea.style.display = '';
+
+  // Attach input listeners
+  view.querySelectorAll('input[data-field="reps"]').forEach(inp => {
+    inp.addEventListener('input', onRepsInput);
+  });
+  view.querySelectorAll('input[data-field="weight"]').forEach(inp => {
+    inp.addEventListener('input', updateVolume);
+  });
+  updateVolume();
+}
+
+function renderSetTable(numSets, weight, exerciseIndex) {
+  let html = '<table class="set-table"><thead><tr><th>Set</th><th>Weight</th><th>Reps</th></tr></thead><tbody>';
+  for (let s = 0; s < numSets; s++) {
+    html += `<tr>
+      <td>${s + 1}</td>
+      <td><input type="number" inputmode="decimal" data-field="weight" data-ei="${exerciseIndex}" data-si="${s}" value="${weight}"></td>
+      <td><input type="number" inputmode="numeric" data-field="reps" data-ei="${exerciseIndex}" data-si="${s}" placeholder="reps"></td>
+    </tr>`;
+  }
+  html += '</tbody></table>';
+  return html;
+}
+
+function getAccessorySignal(key, acc) {
+  // Check if weight differs from start weight or previous
+  if (state.history.length === 0) return 'hold';
+  for (const h of state.history) {
+    for (const ex of h.exercises) {
+      const hKey = ex.key || ex.name;
+      if (hKey === key) {
+        const prevWeight = ex.sets[0].weight;
+        if (acc.weight > prevWeight) return 'up';
+        if (acc.weight < prevWeight) return 'down';
+        return 'hold';
+      }
+    }
+  }
+  return 'hold';
+}
+
+function onRepsInput(e) {
+  const inp = e.target;
+  const card = inp.closest('.exercise-card');
+  const type = card.dataset.type;
+  const val = parseInt(inp.value);
+  if (isNaN(val)) { inp.className = ''; updateVolume(); return; }
+
+  if (type === 'compound' || type === 'compound-light') {
+    const name = card.dataset.name;
+    let targetReps;
+    if (type === 'compound') {
+      targetReps = state.compounds[name].reps;
+    } else {
+      targetReps = 5;
+    }
+    inp.className = val >= targetReps ? 'hit-green' : 'hit-red';
+  } else {
+    const key = card.dataset.key;
+    const a = state.accessories[key];
+    if (val >= a.range[1]) inp.className = 'hit-green';
+    else if (val >= a.range[0]) inp.className = 'hit-orange';
+    else inp.className = 'hit-red';
+  }
+  updateVolume();
+}
+
+function updateVolume() {
+  let vol = 0;
+  document.querySelectorAll('.exercise-card').forEach(card => {
+    card.querySelectorAll('tr').forEach(row => {
+      const wInp = row.querySelector('input[data-field="weight"]');
+      const rInp = row.querySelector('input[data-field="reps"]');
+      if (wInp && rInp) {
+        const w = parseFloat(wInp.value) || 0;
+        const r = parseInt(rInp.value) || 0;
+        vol += w * r;
+      }
+    });
+  });
+  document.getElementById('volumeDisplay').textContent = vol > 0 ? vol.toLocaleString() : '—';
+}
+
+// ── Save workout ──
+document.getElementById('saveBtn').addEventListener('click', saveWorkout);
+
+function saveWorkout() {
+  // Collect all reps
+  const cards = document.querySelectorAll('.exercise-card');
+  const exercises = [];
+  let allFilled = true;
+  let totalVolume = 0;
+
+  cards.forEach(card => {
+    const ei = parseInt(card.dataset.ei);
+    const type = card.dataset.type;
+    const sets = [];
+    card.querySelectorAll('tbody tr').forEach(row => {
+      const wInp = row.querySelector('input[data-field="weight"]');
+      const rInp = row.querySelector('input[data-field="reps"]');
+      const w = parseFloat(wInp.value);
+      const r = parseInt(rInp.value);
+      if (isNaN(r) || rInp.value === '') allFilled = false;
+      sets.push({ weight: w || 0, reps: r || 0 });
+      totalVolume += (w || 0) * (r || 0);
+    });
+
+    const workout = WORKOUTS[state.nextWorkoutIndex];
+    const exDef = workout.exercises[ei];
+    const accKey = exDef.key || exDef.name;
+
+    exercises.push({
+      name: exDef.name,
+      type: type,
+      key: type === 'accessory' ? accKey : undefined,
+      sets: sets
+    });
+  });
+
+  if (!allFilled) {
+    if (!confirm('Some reps are empty. Save anyway? (empty = 0 reps)')) return;
+    // Fill empties with 0
+    exercises.forEach(ex => ex.sets.forEach(s => { if (isNaN(s.reps)) s.reps = 0; }));
+  }
+
+  // Run progression logic
+  const changes = [];
+  const workout = WORKOUTS[state.nextWorkoutIndex];
+
+  exercises.forEach((ex, i) => {
+    if (ex.type === 'compound') {
+      const c = state.compounds[ex.name];
+      const allHit = ex.sets.every(s => s.reps >= c.reps);
+      if (allHit) {
+        c.successCount++;
+        if (c.successCount >= c.sessionsNeeded) {
+          const oldW = c.weight;
+          c.weight += c.increment;
+          c.successCount = 0;
+          changes.push({ name: ex.name, msg: `Weight up: ${oldW} → ${c.weight} lb`, cls: 'up' });
+        } else {
+          changes.push({ name: ex.name, msg: `Success ${c.successCount}/${c.sessionsNeeded}`, cls: 'hold' });
+        }
+      } else {
+        changes.push({ name: ex.name, msg: `Missed reps — staying at ${c.successCount}/${c.sessionsNeeded}`, cls: 'hold' });
+      }
+    } else if (ex.type === 'compound-light') {
+      changes.push({ name: "Back Squat (light)", msg: `Tracks heavy squat`, cls: 'hold' });
+    } else {
+      const key = ex.key;
+      const a = state.accessories[key];
+      const [min, top] = a.range;
+      const allAtTop = ex.sets.every(s => s.reps >= top);
+      const anyBelowMin = ex.sets.some(s => s.reps < min);
+
+      if (allAtTop) {
+        const oldW = a.weight;
+        a.weight += a.increment;
+        changes.push({ name: ex.name, msg: `Weight up: ${oldW} → ${a.weight} lb`, cls: 'up' });
+      } else if (anyBelowMin) {
+        const oldW = a.weight;
+        const newW = Math.max(a.startWeight, a.weight - a.increment);
+        if (newW < oldW) {
+          a.weight = newW;
+          changes.push({ name: ex.name, msg: `Backdown: ${oldW} → ${a.weight} lb`, cls: 'down' });
+        } else {
+          changes.push({ name: ex.name, msg: `At floor weight (${a.startWeight} lb) — keep building`, cls: 'hold' });
+        }
+      } else {
+        changes.push({ name: ex.name, msg: `Holding at ${a.weight} lb — keep building reps`, cls: 'hold' });
+      }
+    }
+  });
+
+  // Write history entry
+  const entry = {
+    date: new Date().toISOString().slice(0, 10),
+    workoutName: workout.name,
+    workoutIndex: state.nextWorkoutIndex,
+    exercises: exercises,
+    volume: totalVolume
+  };
+  state.history.unshift(entry);
+  state.nextWorkoutIndex = (state.nextWorkoutIndex + 1) % 6;
+  state.sessionsSinceDeload++;
+  saveState();
+
+  // Show summary
+  showSummary(workout.name, changes, totalVolume);
+}
+
+function showSummary(workoutName, changes, volume) {
+  const box = document.getElementById('summaryBox');
+  let html = `<h2>${workoutName} Saved</h2>`;
+  html += `<div style="font-size:13px;color:var(--dim);margin-bottom:12px">Volume: ${volume.toLocaleString()} lb</div>`;
+  changes.forEach(ch => {
+    html += `<div class="summary-item"><strong>${ch.name}</strong><br><span class="${ch.cls}">${ch.msg}</span></div>`;
+  });
+  const nextW = WORKOUTS[state.nextWorkoutIndex];
+  html += `<div style="margin-top:14px;font-size:14px;color:var(--dim)">Next: ${nextW.name} (${nextW.subtitle})</div>`;
+  html += `<button class="summary-close" id="summaryCloseBtn">OK</button>`;
+  box.innerHTML = html;
+  document.getElementById('summaryOverlay').classList.add('show');
+  document.getElementById('summaryCloseBtn').addEventListener('click', () => {
+    document.getElementById('summaryOverlay').classList.remove('show');
+    renderToday();
+    renderHistory();
+  });
+}
+
+// ── Render History ──
+function renderHistory() {
+  const view = document.getElementById('historyView');
+  if (state.history.length === 0) {
+    view.innerHTML = '<div class="empty">No workouts logged yet.</div>';
+    addDataActions(view);
+    return;
+  }
+
+  let html = '';
+  state.history.forEach((h, hi) => {
+    html += `<div class="history-entry" data-hi="${hi}">`;
+    html += `<div class="history-header">
+      <div><span class="name">${h.workoutName}</span></div>
+      <div><span class="vol">${h.volume.toLocaleString()} lb</span> <span class="date">${formatDate(h.date)}</span></div>
+    </div>`;
+    html += `<div class="history-body">`;
+    h.exercises.forEach(ex => {
+      const setsStr = ex.sets.map(s => `${s.weight}×${s.reps}`).join(', ');
+      html += `<div class="history-ex"><span class="exname">${ex.name}</span><br><span class="sets">${setsStr}</span></div>`;
+    });
+    html += `</div></div>`;
+  });
+
+  view.innerHTML = html;
+  addDataActions(view);
+
+  view.querySelectorAll('.history-header').forEach(hdr => {
+    hdr.addEventListener('click', () => {
+      hdr.parentElement.classList.toggle('open');
+    });
+  });
+}
+
+function addDataActions(view) {
+  const div = document.createElement('div');
+  div.className = 'data-actions';
+  div.innerHTML = `
+    <button id="exportBtn">Export JSON</button>
+    <button id="importBtn">Import JSON</button>
+    <input type="file" id="importFile" accept=".json">
+    <button id="resetBtn" style="color:var(--red)">Reset All</button>
+  `;
+  view.appendChild(div);
+
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `ppl-backup-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+  });
+
+  document.getElementById('importBtn').addEventListener('click', () => {
+    document.getElementById('importFile').click();
+  });
+
+  document.getElementById('importFile').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        state = JSON.parse(reader.result);
+        saveState();
+        renderToday();
+        renderHistory();
+        alert('Imported successfully');
+      } catch(err) {
+        alert('Invalid JSON file');
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if (confirm('Reset all data to defaults? This cannot be undone.')) {
+      state = defaultState();
+      saveState();
+      renderToday();
+      renderHistory();
+    }
+  });
+}
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr + 'T12:00:00');
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+// ── Deload banner ──
+function checkDeload() {
+  const banner = document.getElementById('deloadBanner');
+  banner.classList.toggle('show', state.sessionsSinceDeload >= 8);
+}
+
+// ── Init ──
+loadState();
+checkDeload();
+renderToday();
+renderHistory();
+
+// ── Service Worker for PWA ──
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'ppl-v4-cache-v1';
+    self.addEventListener('install', e => {
+      e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./' ])));
+      self.skipWaiting();
+    });
+    self.addEventListener('fetch', e => {
+      e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+    });
+  `;
+  const blob = new Blob([swCode], { type: 'application/javascript' });
+  navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+}
+</script>
+</body>
+</html>
